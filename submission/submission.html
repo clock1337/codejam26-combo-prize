@@ -1,0 +1,1443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>You've Won a Prize!</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <style>
+    /* ============================================================
+       Combo: "You've Won a Prize!"
+       Activates on adFinished. Picks up where the video left off
+       in flashy game-show mode and traps the user in a forever-loop.
+       ============================================================ */
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Impact', 'Arial Black', 'Helvetica Neue', sans-serif;
+      color: white;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .hidden { display: none !important; }
+
+    /* =========================================================
+       OVERLAY — explosion of color, game-show energy
+       ========================================================= */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 30% 20%, #ff2a93 0%, transparent 55%),
+        radial-gradient(circle at 80% 70%, #00e0ff 0%, transparent 55%),
+        radial-gradient(circle at 50% 100%, #ffd400 0%, transparent 60%),
+        linear-gradient(135deg, #5b00b8 0%, #1a0050 100%);
+      background-size: 220% 220%, 220% 220%, 220% 220%, 100% 100%;
+      animation: bgShift 8s linear infinite;
+    }
+    #overlay.show { display: flex; }
+    @keyframes bgShift {
+      0%   { background-position: 0% 0%, 100% 100%, 50% 100%, 0 0; }
+      50%  { background-position: 100% 50%, 0% 50%, 100% 0%, 0 0; }
+      100% { background-position: 0% 0%, 100% 100%, 50% 100%, 0 0; }
+    }
+
+    /* Confetti layer ----------------------------------------- */
+    #confetti {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -20px;
+      width: 8px;
+      height: 14px;
+      opacity: 0.95;
+      animation: fall linear infinite;
+      transform-origin: center;
+    }
+    @keyframes fall {
+      0%   { transform: translateY(-30px) rotate(0deg);   }
+      100% { transform: translateY(560px) rotate(720deg); }
+    }
+
+    /* Top banner --------------------------------------------- */
+    .top-banner {
+      position: relative;
+      z-index: 5;
+      flex-shrink: 0;
+      padding: 8px 0;
+      text-align: center;
+      background: repeating-linear-gradient(
+        45deg,
+        #ff2a93 0 16px,
+        #ffd400 16px 32px
+      );
+      border-bottom: 4px solid white;
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #1a0050;
+      text-shadow: 1px 1px 0 #fff;
+      animation: stripeSlide 1.6s linear infinite;
+      background-size: 45px 45px;
+    }
+    @keyframes stripeSlide {
+      0%   { background-position: 0 0; }
+      100% { background-position: 45px 0; }
+    }
+
+    .top-banner strong {
+      color: #1a0050;
+      font-size: 12px;
+    }
+
+    /* Main content area -------------------------------------- */
+    .stage {
+      flex: 1;
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 14px;
+      overflow: hidden;
+    }
+    .stage-card {
+      background: white;
+      color: #1a0050;
+      border-radius: 10px;
+      padding: 18px 22px;
+      width: 100%;
+      max-width: 640px;
+      box-shadow:
+        0 0 0 4px #ffd400,
+        0 0 0 8px #ff2a93,
+        0 12px 30px rgba(0, 0, 0, 0.45);
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      max-height: 96%;
+      overflow-y: auto;
+    }
+
+    /* CONGRATULATIONS! header -------------------------------- */
+    .congrats {
+      text-align: center;
+      margin-bottom: 6px;
+    }
+    .congrats h1 {
+      font-family: 'Impact', 'Arial Black', sans-serif;
+      font-size: 30px;
+      letter-spacing: 1.5px;
+      color: #ff2a93;
+      text-shadow:
+        2px 2px 0 #ffd400,
+        4px 4px 0 #1a0050;
+      margin-bottom: 2px;
+      animation: bounce 1.4s ease-in-out infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: scale(1) rotate(-1deg); }
+      50%      { transform: scale(1.04) rotate(1deg); }
+    }
+    .congrats .sub {
+      font-size: 13px;
+      color: #5b00b8;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .prize-amount {
+      font-family: 'Impact', sans-serif;
+      font-size: 36px;
+      color: #ff8800;
+      text-shadow: 2px 2px 0 #1a0050;
+      margin: 4px 0;
+    }
+
+    /* Countdown ---------------------------------------------- */
+    .countdown-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin: 8px 0 14px;
+      font-size: 13px;
+      color: #c0006b;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .countdown-clock {
+      font-family: 'Courier New', monospace;
+      background: #1a0050;
+      color: #ffd400;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 18px;
+      letter-spacing: 2px;
+      min-width: 70px;
+      text-align: center;
+      animation: pulseClock 1s ease-in-out infinite;
+    }
+    @keyframes pulseClock {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 42, 147, 0.7); }
+      50%      { box-shadow: 0 0 0 8px rgba(255, 42, 147, 0); }
+    }
+
+    /* Form fields -------------------------------------------- */
+    .field-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .field-row > * { flex: 1; }
+    .field-label {
+      font-size: 11px;
+      color: #5b00b8;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 3px;
+      display: block;
+    }
+    .field-input {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      border: 2px solid #d8d4ec;
+      border-radius: 4px;
+      font-family: inherit;
+      outline: none;
+      color: #1a0050;
+      transition: border-color 0.12s;
+    }
+    .field-input:focus { border-color: #ff2a93; }
+    .field-error {
+      color: #c0006b;
+      font-size: 11px;
+      margin-top: 4px;
+      min-height: 14px;
+      font-weight: 600;
+    }
+
+    /* Big claim button --------------------------------------- */
+    .claim-btn {
+      width: 100%;
+      padding: 12px;
+      font-family: 'Impact', sans-serif;
+      font-size: 18px;
+      letter-spacing: 1.5px;
+      background: linear-gradient(135deg, #ff2a93, #ff8800);
+      color: white;
+      border: 3px solid white;
+      border-radius: 6px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 4px 0 #c0006b, 0 6px 12px rgba(0, 0, 0, 0.3);
+      transition: transform 0.06s, box-shadow 0.06s;
+      margin-top: 4px;
+    }
+    .claim-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 0 #c0006b, 0 8px 16px rgba(0, 0, 0, 0.4);
+    }
+    .claim-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #c0006b, 0 4px 8px rgba(0, 0, 0, 0.3);
+    }
+    .claim-btn .arrow { margin-left: 6px; }
+
+    /* Tiny disclaimer footer --------------------------------- */
+    .tiny {
+      font-size: 9px;
+      color: #888;
+      text-align: center;
+      margin-top: 8px;
+      line-height: 1.3;
+      font-family: 'Helvetica Neue', sans-serif;
+    }
+
+    /* =========================================================
+       SLOT MACHINE / WHEEL — eligibility verification
+       ========================================================= */
+    .slot-stage {
+      text-align: center;
+      padding: 6px 0;
+    }
+    .slot-stage h2 {
+      font-family: 'Impact', sans-serif;
+      font-size: 22px;
+      color: #5b00b8;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .slot-machine {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin: 14px 0 10px;
+    }
+    .slot-window {
+      width: 110px;
+      height: 70px;
+      background: #1a0050;
+      border: 4px solid #ffd400;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.6);
+    }
+    .slot-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      will-change: transform;
+    }
+    .slot-cell {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Impact', sans-serif;
+      font-size: 22px;
+      color: #ffd400;
+      text-shadow: 1px 1px 0 #1a0050;
+    }
+    .slot-cell.red    { color: #ff2a93; }
+    .slot-cell.cyan   { color: #00e0ff; }
+    .slot-cell.lime   { color: #41ff7c; }
+    .slot-cell.tryagain { font-size: 13px; color: #ff5050; }
+
+    .slot-result {
+      font-family: 'Impact', sans-serif;
+      font-size: 22px;
+      color: #c0006b;
+      margin-top: 6px;
+      min-height: 26px;
+      letter-spacing: 1px;
+    }
+    .slot-help {
+      font-size: 11px;
+      color: #5b00b8;
+      margin-top: 4px;
+    }
+
+    /* =========================================================
+       QUIZ — questions about the ad they just watched
+       ========================================================= */
+    .quiz-header {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .quiz-header h2 {
+      font-family: 'Impact', sans-serif;
+      font-size: 20px;
+      color: #5b00b8;
+      letter-spacing: 1px;
+    }
+    .quiz-progress {
+      font-size: 11px;
+      color: #888;
+      margin-top: 2px;
+    }
+    .quiz-question {
+      font-size: 15px;
+      color: #1a0050;
+      font-weight: 700;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      background: #fff8e1;
+      border-left: 4px solid #ffd400;
+      border-radius: 0 4px 4px 0;
+    }
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .quiz-option {
+      padding: 9px 12px;
+      background: #f3effc;
+      border: 2px solid #d8d4ec;
+      border-radius: 5px;
+      font-size: 13px;
+      color: #1a0050;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .quiz-option:hover {
+      background: #ffe8f5;
+      border-color: #ff2a93;
+    }
+    .quiz-feedback {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .quiz-feedback.wrong {
+      background: #ffe5e5;
+      color: #c0006b;
+      border: 2px solid #ff8a8a;
+    }
+    .quiz-feedback.right {
+      background: #e8f7ee;
+      color: #2a7a3a;
+      border: 2px solid #8ed29c;
+    }
+
+    /* =========================================================
+       REWATCH STATE — between rewinds
+       ========================================================= */
+    .rewatch-stage {
+      text-align: center;
+      padding: 14px 0;
+    }
+    .rewatch-stage h2 {
+      font-family: 'Impact', sans-serif;
+      font-size: 20px;
+      color: #c0006b;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .rewatch-stage p {
+      font-size: 13px;
+      color: #1a0050;
+      line-height: 1.4;
+      margin-bottom: 8px;
+    }
+    .rewatch-spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid #d8d4ec;
+      border-top-color: #ff2a93;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin: 12px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* =========================================================
+       PAYMENT FORM — fake processing fee
+       ========================================================= */
+    .pay-banner {
+      text-align: center;
+      padding: 8px 12px;
+      background: #e8f7ee;
+      border: 2px solid #8ed29c;
+      border-radius: 5px;
+      margin-bottom: 10px;
+      color: #1a4a2a;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .pay-fee {
+      text-align: center;
+      font-family: 'Impact', sans-serif;
+      font-size: 28px;
+      color: #ff2a93;
+      letter-spacing: 1px;
+      margin: 6px 0 12px;
+    }
+    .pay-fee-line {
+      font-size: 11px;
+      color: #888;
+      font-weight: 400;
+      letter-spacing: 0;
+      font-family: 'Helvetica Neue', sans-serif;
+    }
+    .pay-row { display: flex; gap: 8px; }
+    .pay-row > * { flex: 1; }
+    .pay-secure {
+      text-align: center;
+      font-size: 10px;
+      color: #888;
+      margin-top: 6px;
+    }
+    .pay-secure::before { content: '🔒 '; }
+
+    /* =========================================================
+       SURVEY
+       ========================================================= */
+    .survey-progress-bar {
+      height: 6px;
+      background: #d8d4ec;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .survey-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff2a93, #ffd400);
+      transition: width 0.3s ease;
+    }
+    .survey-question {
+      font-size: 15px;
+      color: #1a0050;
+      font-weight: 700;
+      margin-bottom: 10px;
+      min-height: 36px;
+    }
+    .survey-options {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .survey-option {
+      padding: 7px 10px;
+      background: #f3effc;
+      border: 1.5px solid #d8d4ec;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      color: #1a0050;
+    }
+    .survey-option:hover {
+      background: #ffe8f5;
+      border-color: #ff2a93;
+    }
+    .survey-rating {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .survey-rating button {
+      width: 30px;
+      height: 30px;
+      border: 1.5px solid #d8d4ec;
+      background: #f3effc;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      color: #1a0050;
+      font-family: inherit;
+    }
+    .survey-rating button:hover {
+      background: #ff2a93;
+      color: white;
+      border-color: #ff2a93;
+    }
+    .survey-text-input {
+      width: 100%;
+      padding: 8px;
+      font-size: 12px;
+      border: 1.5px solid #d8d4ec;
+      border-radius: 4px;
+      font-family: inherit;
+      outline: none;
+      resize: vertical;
+      min-height: 50px;
+    }
+    .survey-text-input:focus { border-color: #ff2a93; }
+    .survey-next {
+      padding: 8px 18px;
+      background: #5b00b8;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .survey-next:hover { background: #7a1edb; }
+    .survey-next:disabled { background: #c8c0d8; cursor: not-allowed; }
+    .survey-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .survey-counter {
+      font-size: 10px;
+      color: #888;
+    }
+
+    /* Final survey punchline page ---------------------------- */
+    .final-page {
+      text-align: center;
+      padding: 14px 0;
+    }
+    .final-page h2 {
+      font-family: 'Impact', sans-serif;
+      font-size: 22px;
+      color: #5b00b8;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .final-page .punchline {
+      font-size: 14px;
+      color: #1a0050;
+      line-height: 1.5;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: #fff8e1;
+      border: 2px solid #ffd400;
+      border-radius: 6px;
+    }
+
+    /* Rewatch indicator (shown WHILE video replays) ---------- */
+    #rewatchIndicator {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(26, 0, 80, 0.92);
+      color: white;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+      border: 2px solid #ffd400;
+      z-index: 300;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+    #rewatchIndicator.show { display: flex; }
+    .rewatch-spinner-small {
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #ffd400;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    /* Tiny corner brand -------------------------------------- */
+    .corner-brand {
+      position: absolute;
+      bottom: 8px;
+      right: 12px;
+      font-family: 'Helvetica Neue', sans-serif;
+      font-size: 9px;
+      color: rgba(255, 255, 255, 0.7);
+      z-index: 6;
+      letter-spacing: 0.5px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="overlay">
+    <div id="confetti"></div>
+    <div class="top-banner" id="topBanner">
+      🎉 <strong>OFFICIAL PRIZE NOTIFICATION</strong> 🎉 · TRANSACTION ID: <span id="txnId"></span> · ACT FAST
+    </div>
+    <div class="stage">
+      <div class="stage-card" id="stageCard">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+    <div class="corner-brand">PRIZE-NET™ · OFFICIAL DELIVERY PARTNER</div>
+  </div>
+
+  <div id="rewatchIndicator">
+    <div class="rewatch-spinner-small"></div>
+    <span>Rewatching ad to verify your answer…</span>
+  </div>
+
+  <script>
+  (function (window, document) {
+    'use strict';
+
+    // -----------------------------------------------------------------
+    // Shell comms
+    // -----------------------------------------------------------------
+    function postToShell(msg) {
+      try { window.top.postMessage(msg, '*'); } catch (e) { /* noop */ }
+    }
+    const adSuccess = () => postToShell({ type: 'success' });
+    const adFail    = () => postToShell({ type: 'fail' });
+    const rewindAndPlay = () => {
+      postToShell({ type: 'seekTo', value: 0.5 });
+      postToShell({ type: 'play' });
+    };
+
+    // -----------------------------------------------------------------
+    // Helpers
+    // -----------------------------------------------------------------
+    function el(tag, attrs, children) {
+      const e = document.createElement(tag);
+      if (attrs) {
+        for (const k in attrs) {
+          if      (k === 'class') e.className = attrs[k];
+          else if (k === 'html')  e.innerHTML = attrs[k];
+          else if (k === 'text')  e.textContent = attrs[k];
+          else if (k === 'on')    for (const ev in attrs.on) e.addEventListener(ev, attrs.on[ev]);
+          else                    e.setAttribute(k, attrs[k]);
+        }
+      }
+      if (children) {
+        if (typeof children === 'string') e.appendChild(document.createTextNode(children));
+        else children.forEach(c => c && e.appendChild(c));
+      }
+      return e;
+    }
+    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const shuffle = arr => arr.slice().sort(() => Math.random() - 0.5);
+
+    function randomTxnId() {
+      let s = '';
+      for (let i = 0; i < 8; i++) s += '0123456789'[Math.floor(Math.random() * 10)];
+      return 'PN-' + s;
+    }
+
+    const $overlay   = document.getElementById('overlay');
+    const $card      = document.getElementById('stageCard');
+    const $confetti  = document.getElementById('confetti');
+    const $txnId     = document.getElementById('txnId');
+    const $rewatchIndicator = document.getElementById('rewatchIndicator');
+
+    $txnId.textContent = randomTxnId();
+
+    // -----------------------------------------------------------------
+    // Confetti generator
+    // -----------------------------------------------------------------
+    const CONFETTI_COLORS = ['#ff2a93', '#00e0ff', '#ffd400', '#41ff7c', '#ff8800', '#ffffff'];
+    function makeConfetti() {
+      $confetti.innerHTML = '';
+      for (let i = 0; i < 80; i++) {
+        const c = el('div', { class: 'confetti-piece' });
+        c.style.left = (Math.random() * 100) + '%';
+        c.style.background = pick(CONFETTI_COLORS);
+        c.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+        c.style.animationDelay = (Math.random() * 4) + 's';
+        c.style.transform = `rotate(${Math.random() * 360}deg)`;
+        if (Math.random() > 0.5) {
+          c.style.borderRadius = '50%';
+          c.style.width = '10px';
+          c.style.height = '10px';
+        }
+        $confetti.appendChild(c);
+      }
+    }
+
+    // -----------------------------------------------------------------
+    // STATE
+    // -----------------------------------------------------------------
+    let started = false;
+    let ended = false;
+    let startTime = 0;
+    const HARD_TIMEOUT_MS = 300000; // 5 min absolute cap
+
+    // Quiz tracking
+    let quizIndex = 0;
+    let quizAttempts = 0; // attempts on current question
+    const MAX_QUIZ_ATTEMPTS_PER_Q = 3;
+
+    // Payment tracking
+    let paymentAttempts = 0;
+    const MAX_PAYMENT_ATTEMPTS = 3;
+
+    // Survey tracking
+    let surveyIndex = 0;
+    const SURVEY_TOTAL = 47;
+
+    // Phase to resume after rewatch
+    let resumeAfterRewatch = null;
+
+    // Countdown
+    let countdownValue = 60;
+    let countdownTimer = null;
+
+    function endWith(result) {
+      if (ended) return;
+      ended = true;
+      stopCountdown();
+      $overlay.classList.remove('show');
+      if (result === 'success') adSuccess();
+      else adFail();
+    }
+
+    function startHardTimeoutWatch() {
+      setInterval(() => {
+        if (ended) return;
+        if (Date.now() - startTime > HARD_TIMEOUT_MS) endWith('fail');
+      }, 5000);
+    }
+
+    function startCountdown() {
+      stopCountdown();
+      countdownValue = 60;
+      countdownTimer = setInterval(() => {
+        if (ended) return;
+        countdownValue--;
+        if (countdownValue < 0) countdownValue = 60; // resets — never expires
+        const clock = document.getElementById('countdownClock');
+        if (clock) clock.textContent = '00:' + String(countdownValue).padStart(2, '0');
+      }, 1000);
+    }
+    function stopCountdown() {
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    }
+
+    // =================================================================
+    // STEP 1 — Prize claim form
+    // =================================================================
+    function showPrizeClaim() {
+      stopCountdown();
+      $card.innerHTML = '';
+
+      const head = el('div', { class: 'congrats' }, [
+        el('h1', { text: '🎉 CONGRATULATIONS! 🎉' }),
+        el('div', { class: 'sub', text: "You've been selected as today's winner!" }),
+        el('div', { class: 'prize-amount', text: '$1,000 AMAZON GIFT CARD' })
+      ]);
+
+      const cd = el('div', { class: 'countdown-row' }, [
+        el('span', { text: 'OFFER EXPIRES IN:' }),
+        el('span', { class: 'countdown-clock', id: 'countdownClock', text: '01:00' })
+      ]);
+
+      const formIntro = el('div', { class: 'tiny', text:
+        'Enter your details below to claim your prize. Your gift card will be delivered electronically.'
+      });
+
+      const nameInput = el('input', { class: 'field-input', type: 'text', placeholder: 'Full Name', autocomplete: 'off' });
+      const emailInput = el('input', { class: 'field-input', type: 'email', placeholder: 'name@example.com', autocomplete: 'off' });
+      const errorBox = el('div', { class: 'field-error', text: '' });
+
+      const nameField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'Full Name' }),
+        nameInput
+      ]);
+      const emailField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'Email Address' }),
+        emailInput
+      ]);
+
+      const claimBtn = el('button', { class: 'claim-btn' }, [
+        document.createTextNode('CLAIM MY PRIZE'),
+        el('span', { class: 'arrow', text: '→' })
+      ]);
+
+      claimBtn.addEventListener('click', () => {
+        const name = nameInput.value.trim();
+        const email = emailInput.value.trim();
+        if (!name || name.length < 2) { errorBox.textContent = 'Please enter your full name.'; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { errorBox.textContent = 'Please enter a valid email address.'; return; }
+        errorBox.textContent = '';
+        showVerificationSpin();
+      });
+
+      const disclaimer = el('div', { class: 'tiny', html:
+        'By claiming this prize you agree to our Terms of Service and Privacy Policy. ' +
+        'Prize fulfillment subject to verification. Offer not valid in Quebec, Vermont, or after 6:00 PM.'
+      });
+
+      $card.appendChild(head);
+      $card.appendChild(cd);
+      $card.appendChild(formIntro);
+      $card.appendChild(nameField);
+      $card.appendChild(emailField);
+      $card.appendChild(errorBox);
+      $card.appendChild(claimBtn);
+      $card.appendChild(disclaimer);
+
+      startCountdown();
+    }
+
+    // =================================================================
+    // STEP 2 — Verification spin (slot machine)
+    // =================================================================
+    const SLOT_VALUES = [
+      { text: '$1,000', cls: '' },
+      { text: '$5',     cls: 'red' },
+      { text: '$500',   cls: 'cyan' },
+      { text: 'TRY AGAIN', cls: 'tryagain' },
+      { text: '$1,000', cls: '' },
+      { text: '$50',    cls: 'lime' },
+      { text: '$250',   cls: 'cyan' },
+      { text: 'OOPS!',  cls: 'tryagain' }
+    ];
+    // Outcomes that always feel "just shy" of $1000
+    const ALMOST_OUTCOMES = [
+      { text: '$999',  msg: 'SO CLOSE! You won $999. Just $1 short of the grand prize!' },
+      { text: '$998',  msg: 'AGONIZINGLY CLOSE! You won $998. Only $2 short!' },
+      { text: '$995',  msg: 'PRACTICALLY $1,000! You won $995. Just $5 short!' },
+      { text: '$1,001', msg: 'TECHNICALLY OVER! $1,001 disqualifies for grand prize. Awarded $0.' },
+      { text: '$999.99', msg: 'HEARTBREAKING. You won $999.99. Just one penny short!' }
+    ];
+
+    function showVerificationSpin() {
+      stopCountdown();
+      $card.innerHTML = '';
+
+      const head = el('div', { class: 'slot-stage' }, [
+        el('h2', { text: 'VERIFYING YOUR ELIGIBILITY...' }),
+        el('div', { class: 'tiny', text: 'Please wait while we determine your prize value.' })
+      ]);
+
+      const slot = el('div', { class: 'slot-machine' });
+      const tracks = [];
+      for (let i = 0; i < 3; i++) {
+        const track = el('div', { class: 'slot-track' });
+        // Repeat values many times for smooth scroll effect
+        for (let j = 0; j < 25; j++) {
+          SLOT_VALUES.forEach(v => {
+            track.appendChild(el('div', { class: 'slot-cell ' + v.cls, text: v.text }));
+          });
+        }
+        const win = el('div', { class: 'slot-window' }, [track]);
+        slot.appendChild(win);
+        tracks.push(track);
+      }
+
+      const result = el('div', { class: 'slot-result', text: '' });
+      const help   = el('div', { class: 'slot-help', text: '' });
+
+      const continueBtn = el('button', { class: 'claim-btn hidden', text: 'CONTINUE' });
+      continueBtn.addEventListener('click', () => showQuiz());
+
+      $card.appendChild(head);
+      $card.appendChild(slot);
+      $card.appendChild(result);
+      $card.appendChild(help);
+      $card.appendChild(continueBtn);
+
+      // Animate each track
+      tracks.forEach((track, i) => {
+        const cellHeight = 70;
+        const totalCells = SLOT_VALUES.length * 25;
+        const finalCellIndex = totalCells - 8 - i * 5;
+        const finalOffset = -finalCellIndex * cellHeight;
+        const duration = 2400 + i * 600;
+
+        track.style.transition = `transform ${duration}ms cubic-bezier(0.18, 0.7, 0.25, 1)`;
+        // First snap to start
+        track.style.transform = 'translateY(0)';
+        // Force reflow
+        void track.offsetHeight;
+        // Animate
+        setTimeout(() => {
+          track.style.transform = `translateY(${finalOffset}px)`;
+        }, 50);
+      });
+
+      // After all reels stop
+      setTimeout(() => {
+        if (ended) return;
+        const outcome = pick(ALMOST_OUTCOMES);
+        result.textContent = outcome.text;
+        help.textContent = outcome.msg;
+        setTimeout(() => {
+          if (ended) return;
+          continueBtn.classList.remove('hidden');
+        }, 700);
+      }, 3700);
+    }
+
+    // =================================================================
+    // STEP 3 — Quiz about the ad
+    // =================================================================
+    const QUIZ = [
+      {
+        q: 'What was the name of the insurance company in the ad?',
+        correct: 'Pinnacle Life Insurance',
+        options: [
+          'Pinnacle Life Insurance',
+          'Summit Family Coverage',
+          'Apex Mutual Assurance',
+          'TrueShield Insurance Group',
+          'Beacon Hill Indemnity',
+          'I don\'t remember'
+        ]
+      },
+      {
+        q: 'How many people were in the family shown in the commercial?',
+        correct: 'Five',
+        options: [
+          'Three',
+          'Four',
+          'Five',
+          'Six',
+          'Seven',
+          'I lost count'
+        ]
+      },
+      {
+        q: 'How many people in total were wearing a blue shirt?',
+        correct: 'Six',
+        options: [
+          'Three',
+          'Four',
+          'Five',
+          'Six',
+          'Seven',
+          'Eight',
+          'I didn\'t notice'
+        ]
+      },
+      {
+        q: 'Was the youngest child in the family a boy or a girl?',
+        correct: 'A girl',
+        options: [
+          'A boy',
+          'A girl',
+          'Twins (one of each)',
+          'There was no child',
+          'I couldn\'t tell'
+        ]
+      }
+    ];
+
+    function showQuiz() {
+      if (ended) return;
+      stopCountdown();
+      $card.innerHTML = '';
+
+      if (quizIndex >= QUIZ.length) {
+        // Done with quiz
+        showPayment();
+        return;
+      }
+
+      const q = QUIZ[quizIndex];
+
+      const head = el('div', { class: 'quiz-header' }, [
+        el('h2', { text: 'HUMAN VERIFICATION' }),
+        el('div', { class: 'quiz-progress', text: 'Question ' + (quizIndex + 1) + ' of ' + QUIZ.length })
+      ]);
+
+      const question = el('div', { class: 'quiz-question', text: q.q });
+      const options  = el('div', { class: 'quiz-options' });
+
+      const feedback = el('div', { class: 'quiz-feedback hidden' });
+
+      // Shuffle options each time so position changes, but the correct
+      // answer stays the same one as defined in the QUIZ data.
+      const shuffledOptions = shuffle(q.options);
+      const correctIdx = shuffledOptions.indexOf(q.correct);
+
+      shuffledOptions.forEach((opt, idx) => {
+        const btn = el('button', { class: 'quiz-option', text: opt });
+        btn.addEventListener('click', () => {
+          if (idx === correctIdx) {
+            // Correct — proceed
+            feedback.classList.remove('hidden', 'wrong');
+            feedback.classList.add('right');
+            feedback.textContent = '✓ Correct!';
+            setTimeout(() => {
+              if (ended) return;
+              quizIndex++;
+              quizAttempts = 0;
+              showQuiz();
+            }, 900);
+          } else {
+            quizAttempts++;
+            if (quizAttempts >= MAX_QUIZ_ATTEMPTS_PER_Q) {
+              // Mercy: accept and move on
+              feedback.classList.remove('hidden', 'wrong');
+              feedback.classList.add('right');
+              feedback.textContent = "We'll accept that. Moving on…";
+              setTimeout(() => {
+                if (ended) return;
+                quizIndex++;
+                quizAttempts = 0;
+                showQuiz();
+              }, 1100);
+            } else {
+              feedback.classList.remove('hidden', 'right');
+              feedback.classList.add('wrong');
+              feedback.textContent = 'Incorrect. Please rewatch the ad to continue.';
+              // Rewind video and show rewatch screen
+              setTimeout(() => {
+                if (ended) return;
+                resumeAfterRewatch = showQuiz; // come back to current quiz Q
+                showRewatch();
+                rewindAndPlay();
+              }, 1100);
+            }
+          }
+        });
+        options.appendChild(btn);
+      });
+
+      $card.appendChild(head);
+      $card.appendChild(question);
+      $card.appendChild(options);
+      $card.appendChild(feedback);
+    }
+
+    // =================================================================
+    // Rewatch interstitial — hide overlay so the video is visible
+    // =================================================================
+    function showRewatch() {
+      if (ended) return;
+      $overlay.classList.remove('show');
+      $rewatchIndicator.classList.add('show');
+    }
+    function hideRewatch() {
+      $rewatchIndicator.classList.remove('show');
+      $overlay.classList.add('show');
+    }
+
+    // =================================================================
+    // STEP 4 — Payment / processing fee
+    // =================================================================
+    function formatCardNumber(v) {
+      return v.replace(/\D/g, '').slice(0, 16).replace(/(\d{4})(?=\d)/g, '$1 ');
+    }
+    function formatExpiry(v) {
+      const digits = v.replace(/\D/g, '').slice(0, 4);
+      if (digits.length <= 2) return digits;
+      return digits.slice(0, 2) + '/' + digits.slice(2);
+    }
+
+    const PAYMENT_ERRORS = [
+      'There was an issue with your card. Please try again. (Error PAY-2031)',
+      'Card declined by issuer. Please re-enter your details. (Error PAY-1108)',
+      'Verification failed at our payment gateway. Please retry. (Error PAY-9404)',
+      'Network timeout. Your card was not charged. Please try again. (Error PAY-7720)'
+    ];
+
+    function showPayment() {
+      if (ended) return;
+      stopCountdown();
+      $card.innerHTML = '';
+
+      const banner = el('div', { class: 'pay-banner', text:
+        '✓ Identity Verified — Your $1,000 prize is reserved!'
+      });
+
+      const head = el('div', { class: 'congrats' }, [
+        el('h1', { text: 'ONE LAST STEP', style: 'font-size:22px;color:#5b00b8;' })
+      ]);
+      const fee = el('div', { class: 'pay-fee', html:
+        '$2.99 <span class="pay-fee-line">SHIPPING & HANDLING</span>'
+      });
+      const intro = el('div', { class: 'tiny', text:
+        'A small shipping & handling fee is required to deliver your gift card. Enter a valid card to complete delivery.'
+      });
+
+      const cardInput = el('input', { class: 'field-input', type: 'text', placeholder: '1234 5678 9012 3456', autocomplete: 'off', maxlength: 19 });
+      cardInput.addEventListener('input', () => { cardInput.value = formatCardNumber(cardInput.value); });
+
+      const expInput = el('input', { class: 'field-input', type: 'text', placeholder: 'MM/YY', autocomplete: 'off', maxlength: 5 });
+      expInput.addEventListener('input', () => { expInput.value = formatExpiry(expInput.value); });
+
+      const cvvInput = el('input', { class: 'field-input', type: 'text', placeholder: 'CVV', autocomplete: 'off', maxlength: 4 });
+      cvvInput.addEventListener('input', () => { cvvInput.value = cvvInput.value.replace(/\D/g, '').slice(0, 4); });
+
+      const zipInput = el('input', { class: 'field-input', type: 'text', placeholder: 'ZIP', autocomplete: 'off', maxlength: 10 });
+
+      const cardField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'Card Number' }),
+        cardInput
+      ]);
+      const expField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'Expiration' }),
+        expInput
+      ]);
+      const cvvField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'CVV' }),
+        cvvInput
+      ]);
+      const zipField = el('div', {}, [
+        el('label', { class: 'field-label', text: 'ZIP / Postal' }),
+        zipInput
+      ]);
+
+      const errorBox = el('div', { class: 'field-error', text: '' });
+
+      const submitBtn = el('button', { class: 'claim-btn', text: 'PAY $2.99 & DELIVER MY PRIZE' });
+
+      submitBtn.addEventListener('click', () => {
+        const card = cardInput.value.replace(/\s/g, '');
+        const exp  = expInput.value;
+        const cvv  = cvvInput.value;
+        const zip  = zipInput.value;
+
+        if (card.length < 13) { errorBox.textContent = 'Please enter a valid card number.'; return; }
+        if (!/^\d{2}\/\d{2}$/.test(exp)) { errorBox.textContent = 'Please enter expiration as MM/YY.'; return; }
+        if (cvv.length < 3) { errorBox.textContent = 'Please enter a valid CVV.'; return; }
+        if (zip.length < 3) { errorBox.textContent = 'Please enter a valid ZIP code.'; return; }
+
+        // "Process" then fail
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'PROCESSING PAYMENT...';
+        errorBox.textContent = '';
+
+        setTimeout(() => {
+          if (ended) return;
+          paymentAttempts++;
+          if (paymentAttempts >= MAX_PAYMENT_ATTEMPTS) {
+            // Pivot to the survey escape hatch
+            showSurveyIntro();
+            return;
+          }
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'PAY $2.99 & DELIVER MY PRIZE';
+          errorBox.textContent = pick(PAYMENT_ERRORS) + ' (Attempt ' + paymentAttempts + ' of ' + MAX_PAYMENT_ATTEMPTS + ')';
+          // Clear card fields to make them re-type
+          cardInput.value = '';
+          cvvInput.value = '';
+          cardInput.focus();
+        }, 1800 + Math.random() * 800);
+      });
+
+      const row1 = el('div', { class: 'pay-row' }, [expField, cvvField, zipField]);
+      const secure = el('div', { class: 'pay-secure', text: 'Secured by Norton SSL · 256-bit encryption' });
+
+      $card.appendChild(banner);
+      $card.appendChild(head);
+      $card.appendChild(fee);
+      $card.appendChild(intro);
+      $card.appendChild(cardField);
+      $card.appendChild(row1);
+      $card.appendChild(errorBox);
+      $card.appendChild(submitBtn);
+      $card.appendChild(secure);
+    }
+
+    // =================================================================
+    // STEP 5 — The 47-question survey
+    // =================================================================
+    const SURVEY_QUESTIONS = generateSurveyQuestions();
+
+    function generateSurveyQuestions() {
+      const qs = [
+        { type: 'rating',  q: 'On a scale of 1–10, how excited are you about your prize?' },
+        { type: 'choice',  q: 'Have you ever received a prize like this before?', opts: ['Yes', 'No', 'Sort of', 'Prefer not to say'] },
+        { type: 'choice',  q: 'How did you find out about this offer?', opts: ['Email', 'Pop-up', 'A glitch in a video', 'A trusted friend', 'Other'] },
+        { type: 'rating',  q: 'How would you rate your overall trust in online prize promotions?' },
+        { type: 'choice',  q: 'What is your favorite shade of green?', opts: ['Forest', 'Lime', 'Sage', 'Mint', 'Money green', 'I don\'t like green'] },
+        { type: 'text',    q: 'In two sentences, describe your relationship with online retailers.' },
+        { type: 'choice',  q: 'Do you currently dream about gift cards?', opts: ['Yes, often', 'Occasionally', 'Never', 'Only on Tuesdays'] },
+        { type: 'rating',  q: 'How patient would you say you are right now? (1 = not at all)' },
+        { type: 'choice',  q: 'Which of the following best describes your living situation?', opts: ['Indoors', 'Outdoors', 'Both', 'Neither', 'A van'] },
+        { type: 'choice',  q: 'How many email addresses do you currently have?', opts: ['1', '2-3', '4-7', '8-15', 'I have lost count'] },
+        { type: 'rating',  q: 'Rate your enthusiasm for surveys (1 = least, 10 = most).' },
+        { type: 'choice',  q: 'When was the last time you received a $1,000 gift card?', opts: ['Never', 'Today', 'In a dream', 'Last Tuesday'] },
+        { type: 'text',    q: 'Briefly describe your ideal Wednesday afternoon.' },
+        { type: 'choice',  q: 'Which best describes your shipping preferences?', opts: ['Fast', 'Slow', 'Glacial', 'Geological', 'No preference'] },
+        { type: 'rating',  q: 'Rate the comfort of the chair you are currently sitting in.' },
+        { type: 'choice',  q: 'How much do you trust this survey?', opts: ['Completely', 'Mostly', 'Somewhat', 'Hardly', 'Not at all'] },
+        { type: 'choice',  q: 'Do you own a printer that works?', opts: ['Yes', 'No', 'Define "works"', 'I am the printer'] },
+        { type: 'rating',  q: 'How loud is your current environment?' },
+        { type: 'choice',  q: 'Have you brushed your teeth today?', opts: ['Yes', 'No', 'Multiple times', 'Decline to answer'] },
+        { type: 'text',    q: 'What is the first word that comes to mind when you read "gift card"?' },
+        { type: 'choice',  q: 'Are you currently:', opts: ['Standing', 'Sitting', 'Lying down', 'Levitating'] },
+        { type: 'rating',  q: 'How would you rate the helpfulness of this survey so far?' },
+        { type: 'choice',  q: 'Which of these have you eaten today?', opts: ['Breakfast', 'Lunch', 'Dinner', 'A snack', 'None of the above'] },
+        { type: 'choice',  q: 'How often do you check your email?', opts: ['Constantly', 'Hourly', 'Daily', 'Weekly', 'Rarely'] },
+        { type: 'text',    q: 'Please describe a time you waited for something important.' },
+        { type: 'rating',  q: 'On a scale of 1–10, how confident are you about this prize?' },
+        { type: 'choice',  q: 'Pick a number:', opts: ['7', '12', '34', '57', '101', 'None of these'] },
+        { type: 'choice',  q: 'How many tabs are currently open in your browser?', opts: ['0-5', '6-15', '16-30', 'More than 30', 'I don\'t use tabs'] },
+        { type: 'rating',  q: 'Rate the temperature of your room.' },
+        { type: 'choice',  q: 'Have you considered the long-term implications of this survey?', opts: ['Yes', 'No', 'I am considering them now', 'I prefer not to'] },
+        { type: 'text',    q: 'Describe your favorite memory in 8 words or fewer.' },
+        { type: 'choice',  q: 'Which best describes your current emotional state?', opts: ['Calm', 'Hopeful', 'Anxious', 'Resigned', 'Confused', 'Other'] },
+        { type: 'rating',  q: 'How much longer do you think this survey will take?' },
+        { type: 'choice',  q: 'Do you believe in luck?', opts: ['Yes', 'No', 'Sometimes', 'Only when it is good'] },
+        { type: 'choice',  q: 'Which of these prizes would you also accept?', opts: ['$500 gift card', '$100 gift card', '$10 gift card', 'A coupon', 'A nice email'] },
+        { type: 'rating',  q: 'Rate your willingness to provide additional information.' },
+        { type: 'text',    q: 'Tell us why you, specifically, deserve this prize.' },
+        { type: 'choice',  q: 'How would your closest friend describe you?', opts: ['Patient', 'Persistent', 'Trusting', 'Optimistic', 'Tired'] },
+        { type: 'rating',  q: 'How likely are you to recommend Prize-Net™ to a friend?' },
+        { type: 'choice',  q: 'Which day of the week do you most enjoy?', opts: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Weekend', 'No preference'] },
+        { type: 'text',    q: 'In one sentence, what does winning a prize mean to you?' },
+        { type: 'choice',  q: 'How old were you when you first heard the word "sweepstakes"?', opts: ['Under 10', '10-18', '19-30', '31+', 'I have never heard it before now'] },
+        { type: 'rating',  q: 'Rate the brightness of the screen you are using.' },
+        { type: 'choice',  q: 'Have you stretched today?', opts: ['Yes', 'No', 'I am stretching now', 'I never stretch'] },
+        { type: 'choice',  q: 'Which best describes your preferred postal carrier?', opts: ['USPS', 'FedEx', 'UPS', 'A trusted neighbor', 'Carrier pigeon'] },
+        { type: 'choice',  q: 'Final pre-confirmation: are you ready to receive your prize?', opts: ['Absolutely', 'Yes', 'I suppose', 'Get on with it'] }
+      ];
+      // Sanity: pad/trim to exactly 46 (47th is the punchline, rendered separately)
+      while (qs.length < 46) qs.push({ type: 'choice', q: 'Additional verification — please confirm:', opts: ['Confirmed', 'Yes', 'Affirmative', 'Continue'] });
+      return qs.slice(0, 46);
+    }
+
+    function showSurveyIntro() {
+      if (ended) return;
+      $card.innerHTML = '';
+      const head = el('div', { class: 'congrats' }, [
+        el('h1', { text: 'NO WORRIES!', style: 'font-size:24px;color:#5b00b8;' }),
+        el('div', { class: 'sub', text: 'You can also claim your prize by completing a short survey.' })
+      ]);
+      const desc = el('div', { class: 'tiny', text:
+        'This is a short alternative path to claim your $1,000 gift card. The survey takes only a few moments to complete.'
+      });
+      const startBtn = el('button', { class: 'claim-btn', text: 'BEGIN SURVEY →' });
+      startBtn.addEventListener('click', () => {
+        surveyIndex = 0;
+        showSurveyQuestion();
+      });
+      $card.appendChild(head);
+      $card.appendChild(desc);
+      $card.appendChild(startBtn);
+    }
+
+    function showSurveyQuestion() {
+      if (ended) return;
+      $card.innerHTML = '';
+
+      // Q47 = punchline
+      if (surveyIndex >= SURVEY_QUESTIONS.length) {
+        showSurveyPunchline();
+        return;
+      }
+
+      const q = SURVEY_QUESTIONS[surveyIndex];
+      const pct = ((surveyIndex) / SURVEY_TOTAL) * 100;
+
+      const progBar = el('div', { class: 'survey-progress-bar' }, [
+        el('div', { class: 'survey-progress-fill', style: 'width:' + pct + '%' })
+      ]);
+      const counter = el('div', { class: 'survey-counter', text:
+        'Question ' + (surveyIndex + 1) + ' of ' + SURVEY_TOTAL
+      });
+      const question = el('div', { class: 'survey-question', text: q.q });
+
+      let answered = false;
+      let inputControl;
+      const next = el('button', { class: 'survey-next', text: 'NEXT', disabled: true });
+      next.addEventListener('click', () => {
+        if (!answered) return;
+        surveyIndex++;
+        showSurveyQuestion();
+      });
+
+      function markAnswered() {
+        answered = true;
+        next.removeAttribute('disabled');
+      }
+
+      if (q.type === 'rating') {
+        inputControl = el('div', { class: 'survey-rating' });
+        for (let i = 1; i <= 10; i++) {
+          const b = el('button', { text: String(i) });
+          b.addEventListener('click', () => {
+            Array.from(inputControl.children).forEach(c => c.style.background = '#f3effc');
+            b.style.background = '#ff2a93';
+            b.style.color = 'white';
+            markAnswered();
+          });
+          inputControl.appendChild(b);
+        }
+      } else if (q.type === 'choice') {
+        inputControl = el('div', { class: 'survey-options' });
+        q.opts.forEach(opt => {
+          const b = el('button', { class: 'survey-option', text: opt });
+          b.addEventListener('click', () => {
+            Array.from(inputControl.children).forEach(c => {
+              c.style.background = '#f3effc';
+              c.style.borderColor = '#d8d4ec';
+            });
+            b.style.background = '#ff2a93';
+            b.style.color = 'white';
+            b.style.borderColor = '#ff2a93';
+            markAnswered();
+          });
+          inputControl.appendChild(b);
+        });
+      } else { // text
+        inputControl = el('textarea', { class: 'survey-text-input', placeholder: 'Your answer...' });
+        inputControl.addEventListener('input', () => {
+          if (inputControl.value.trim().length > 0) markAnswered();
+        });
+      }
+
+      const footer = el('div', { class: 'survey-footer' }, [counter, next]);
+
+      $card.appendChild(progBar);
+      $card.appendChild(question);
+      $card.appendChild(inputControl);
+      $card.appendChild(footer);
+    }
+
+    function showSurveyPunchline() {
+      if (ended) return;
+      $card.innerHTML = '';
+
+      const progBar = el('div', { class: 'survey-progress-bar' }, [
+        el('div', { class: 'survey-progress-fill', style: 'width:100%' })
+      ]);
+
+      const final = el('div', { class: 'final-page' }, [
+        el('h2', { text: 'QUESTION 47 OF 47' }),
+        el('div', { class: 'punchline', html:
+          '🎉 <strong>Congratulations on completing the survey!</strong> 🎉<br><br>' +
+          'Your $1,000 Amazon Gift Card has been queued for fulfillment.<br><br>' +
+          'Please allow <strong>6–8 business years</strong> for delivery.'
+        }),
+        el('button', { class: 'claim-btn', text: 'SUBMIT APPLICATION', on: { click: () => {
+          // Final fail
+          setTimeout(() => endWith('fail'), 600);
+        }}})
+      ]);
+
+      $card.appendChild(progBar);
+      $card.appendChild(final);
+    }
+
+    // =================================================================
+    // BOOT — wait for adFinished
+    // =================================================================
+    function start() {
+      if (ended) return;
+      startTime = Date.now();
+      makeConfetti();
+      $overlay.classList.add('show');
+      showPrizeClaim();
+      startHardTimeoutWatch();
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!event.data || !event.data.type) return;
+
+      if (event.data.type === 'adFinished') {
+        if (!started) {
+          started = true;
+          start();
+        } else if (resumeAfterRewatch) {
+          // Returning from a forced re-watch — restore overlay and resume
+          hideRewatch();
+          const fn = resumeAfterRewatch;
+          resumeAfterRewatch = null;
+          fn();
+        }
+      }
+    });
+
+    // Safety: if no ad shell at all, boot after a few seconds for direct testing
+    setTimeout(() => {
+      if (!started) {
+        started = true;
+        start();
+      }
+    }, 8000);
+
+  })(window, document);
+  </script>
+</body>
+</html>
